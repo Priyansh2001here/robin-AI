@@ -1,3 +1,4 @@
+import uuid
 import re
 from pathlib import Path
 
@@ -62,7 +63,8 @@ class PDFParser(object):
             if isinstance(element, TableItem):
                 table_counter += 1
                 table_key = f"table_{table_counter}"
-                unique_id = f"{doc_filename}-table-{table_counter}"
+
+                unique_id = uuid.uuid4()
                 self.table_map[table_key] = unique_id
                 self.element_to_id_map[id(element)] = unique_id
 
@@ -85,7 +87,7 @@ class PDFParser(object):
             
             self.chunk_id_counter += 1
             self.chunks.append({
-                "id": f"{self.doc_filename}-caption-{self.chunk_id_counter}",
+                "id": uuid.uuid4(),
                 "text": caption_info['text'], # full caption text
                 "metadata": {
                     "source_document": self.doc_filename,
@@ -124,7 +126,7 @@ class PDFParser(object):
                 for doc in docs:
                     self.chunk_id_counter += 1
                     self.chunks.append({
-                        "id": f"{self.doc_filename}-text-{self.chunk_id_counter}",
+                        "id": uuid.uuid4(),
                         "text": doc.page_content,
                         "metadata": {
                             "source_document": self.doc_filename,
