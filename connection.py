@@ -16,7 +16,16 @@ class QdrantDBClient:
         self.embedding_model = embedding_model
         self.vector_size = self.embedding_model._client.get_sentence_embedding_dimension()
 
+    def collection_exists(self, collection_name: str) -> bool:
+        collections_response = self.client.get_collections()
+        return any(collection.name == collection_name for collection in collections_response.collections)
+
+
     def create_collection(self, collection_name: str):
+
+        if self.collection_exists(collection_name):
+            return
+        
         self.client.recreate_collection(
             collection_name=collection_name,
             vectors_config=models.VectorParams(
@@ -36,13 +45,14 @@ class QdrantDBClient:
 
 
         print("Uploading embeddings to Qdrant")
+        print(chunks[:10])
         self.client.upload_points(
             collection_name=collection_name,
             points=[
                 models.PointStruct(
                     id=chunk["id"].hex,
                     vector=vectors[i],
-                    payload=chunk["metadata"]
+                    payload={**chunk["metadata"], "text": chunk["text"]}
                 )
                 for i, chunk in enumerate(chunks)
             ],

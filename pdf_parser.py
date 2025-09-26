@@ -54,10 +54,7 @@ class PDFParser(object):
         self.table_map = {}
         self.caption_map = {}
         self.element_to_id_map = {}
-        doc_filename = self.doc_filename
         table_counter = 0
-
-        
 
         for element, _ in self.all_elements:
             if isinstance(element, TableItem):
@@ -79,8 +76,7 @@ class PDFParser(object):
                         "element_id": id(element)
                     }
 
-    def create_caption_table_embeddings(self):
-    
+    def vecotrize_captions(self):
         for table_key, caption_info in self.caption_map.items():
             table_id = self.table_map.get(table_key)
             if not table_id: continue
@@ -88,7 +84,7 @@ class PDFParser(object):
             self.chunk_id_counter += 1
             self.chunks.append({
                 "id": uuid.uuid4(),
-                "text": caption_info['text'], # full caption text
+                "text": caption_info['text'],
                 "metadata": {
                     "source_document": self.doc_filename,
                     "element_type": "caption",
@@ -101,22 +97,30 @@ class PDFParser(object):
         table_store = {}
         self.create_table_map()
         processed_caption_element_ids = {v['element_id'] for v in self.caption_map.values()}
+        table_num_to_id = {v: k for k, v in self.table_map.items()}
 
         for element, _ in self.all_elements:
             if id(element) in processed_caption_element_ids:
                 continue
 
             if isinstance(element, TableItem):
+
                 unique_id = self.element_to_id_map.get(id(element))
                 if not unique_id: continue
                 
                 table_markdown = self.convert_table_to_mkd(element)
                 if not table_markdown: continue
                 
-                table_store[unique_id] = table_markdown
+                table_key = table_num_to_id.get(unique_id)
+                caption = self.caption_map.get(table_key, {}).get("text", "")
+
+                table_store[unique_id] = {
+                    "content": table_markdown,
+                    "caption": caption
+                }
 
             elif isinstance(element, (TextItem, SectionHeaderItem, ListItem)):
-                text_content = element.text
+                text_content = element.text.strip()
                 
                 references = re.findall(r'Table\s+(\d+)', text_content, re.IGNORECASE)
                 ref_links = [self.table_map.get(f"table_{num}") for num in references if self.table_map.get(f"table_{num}")]
@@ -136,7 +140,6 @@ class PDFParser(object):
                         }
                     })
                 
-        
-        self.create_caption_table_embeddings()
+        self.vecotrize_captions()
 
         return self.chunks, table_store
